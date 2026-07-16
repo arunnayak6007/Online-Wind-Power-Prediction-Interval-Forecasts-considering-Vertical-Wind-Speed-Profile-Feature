@@ -1,0 +1,595 @@
+####################### Required libraries and environments #########################################
+%matplotlib inline
+! pip install river
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from river import stream
+from datetime import datetime
+import calendar
+import math
+import matplotlib.pyplot as plt
+from river import compose
+from river import linear_model
+from sklearn.svm import SVR
+from river import metrics
+from river import optim
+from river import preprocessing
+from river import stats
+from river import neighbors
+import psutil
+from river import ensemble
+from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import MinMaxScaler
+from river import metrics
+from keras.models import Sequential
+from keras.layers import Dense
+from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
+from sklearn.metrics import mean_squared_error
+from river import time_series
+from river.linear_model import LogisticRegression
+from river import neural_net as nn
+from river import tree
+import calendar
+import math
+from river import compose
+from river import stats
+from river import forest
+from river import linear_model as lm
+import time
+####################### Input/Initial  plots #########################################
+# Create the main plot
+fig, ax1 = plt.subplots(figsize=(12, 6))
+
+# Plot Series1 on the primary y-axis
+ax1.plot(df2['Jelinak_active power output'][16724:16891].index, df2['Jelinak_active power output'][16724:16891], linestyle='-', color='blue', label='WP@Jelinak')
+ax1.set_xlabel('Timestamps', fontsize=12)
+ax1.set_ylabel('Wind power (MW)',color='blue', fontsize=12)
+ax1.tick_params(axis='y', labelcolor='blue')
+
+# Add a secondary y-axis for Series2
+ax2 = ax1.twinx()
+ax2.plot(df2['Jelinak_wind speed140'][16724:16891].index, df2['Jelinak_wind speed140'][16724:16891], linestyle='-', color='tomato', alpha=0.2, label='Wind speed@140 m')
+ax2.plot(df2['Jelinak_wind speed120'][16724:16891].index, df2['Jelinak_wind speed120'][16724:16891], linestyle='-', color='tomato', alpha=0.4, label='Wind speed@120 m')
+ax2.plot(df2['Jelinak_wind speed80'][16724:16891].index, df2['Jelinak_wind speed80'][16724:16891], linestyle='-', color='tomato', alpha=0.6, label='Wind speed@80 m')
+ax2.plot(df2['Jelinak_wind speed60'][16724:16891].index, df2['Jelinak_wind speed60'][16724:16891], linestyle='-', color='tomato', alpha=0.8, label='Wind speed@60 m')
+ax2.plot(df2['Jelinak_wind speed40'][16724:16891].index, df2['Jelinak_wind speed40'][16724:16891], linestyle='-', color='tomato', alpha=1.0, label='Wind speed@40 m')
+ax2.plot(df2['Jelinak_wind speed'][16724:16891].index, df2['Jelinak_wind speed'][16724:16891], linestyle='-', color='red', alpha=1.0, label='Wind speed@100 m')
+ax2.set_ylabel('Wind speed (m/s)',color='red', fontsize=12)
+ax2.tick_params(axis='y', labelcolor='red')
+
+# Add a third y-axis for Series3
+ax3 = ax1.twinx()
+ax3.spines['right'].set_position(('outward', 60))  # Offset the third axis
+ax3.plot(df2['Jelinak_air density'][16724:16891].index, df2['Jelinak_air density'][16724:16891], linestyle='-', color='green', alpha=1.0, label='Air density@100 m')
+ax3.set_ylabel('Air density', color='green', fontsize=12)
+ax3.tick_params(axis='y', labelcolor='green')
+
+# Add legends for all series
+lines1, labels1 = ax1.get_legend_handles_labels()
+lines2, labels2 = ax2.get_legend_handles_labels()
+lines3, labels3 = ax3.get_legend_handles_labels()
+ax1.legend(lines1 + lines2 + lines3, labels1 + labels2 + labels3, loc='upper right', fontsize=10)
+
+# Grid and layout adjustments
+ax1.grid(True, alpha=0.25)
+plt.tight_layout()
+
+# Show the plot
+plt.show()
+####################### load data #########################################
+df = pd.read_csv('Bruska_training25.csv', header=0, index_col=0)
+df.fillna(method='ffill', inplace=True)                                                 # replace missing values with previous ones
+df['Bruska_active power output']= df['Bruska_active power output']/35.967899            # [p.u.] conversion
+df.to_csv('Bruska.csv')                                                                 # dictionary conversion
+dataset = df.to_dict(orient = "records")                                                # data iteration purpose
+####################### Plots ( Atmospheric/features/WSPs etc.) #########################################
+# Create a figure and two subplots
+fig, axes = plt.subplots(2, 2, figsize=(12, 6), sharex=True)
+
+# Plot the first series in the first subplot
+axes[0,0].plot(df['Bruska_active power output'][17186:17353], label='wind power (WP)', color='blue')
+# axes[0].set_title('Aggregated Generation vs Wind Speed')
+axes[0,0].set_ylabel('WP (p.u.)')
+axes[0,0].legend(loc='upper right')
+axes[0,0].grid(alpha=0.1)
+axes[0,0].set_xlabel('timestamps')
+
+# Plot the second series in the second subplot
+axes[0,1].plot(df['Bruska_air density'][17186:17353], label='air density (AD)', color='green')
+axes[0,1].set_ylabel('AD (Kg/m^3)')
+axes[0,1].grid(alpha=0.1)
+axes[0,1].legend(loc='upper right')
+axes[0,1].set_xlabel('timestamps')
+
+# Plot the third series in the 3rd subplot
+axes[1,0].plot(df['Bruska_wind speed'][17186:17353], label='WS100', color='blue')
+axes[1,0].plot(df['Bruska_wind speed140'][17186:17353], label='WS140', color='navy')
+axes[1,0].plot(df['Bruska_wind speed120'][17186:17353], label='WS120', color='navy',alpha=0.8)
+axes[1,0].plot(df['Bruska_wind speed80'][17186:17353], label='WS80', color='navy',alpha=0.6)
+axes[1,0].plot(df['Bruska_wind speed60'][17186:17353], label='WS60', color='navy',alpha=0.4)
+axes[1,0].plot(df['Bruska_wind speed40'][17186:17353], label='WS40', color='navy',alpha=0.2)
+axes[1,0].plot(df['Zelengrad_wind speed'][17186:17353], label='WSZd', color='tomato',alpha=0.6)
+axes[1,0].set_ylabel('WS (m/s)')
+axes[1,0].set_ylim(0, 27)
+axes[1,0].grid(alpha=0.1)
+axes[1,0].legend(loc='upper right')
+axes[1,0].set_xlabel('timestamps')
+
+# Plot the 4th series in the 4th subplot
+axes[1,1].plot(df['Zelengrad_wind direction'][17186:17353], label='wind direction (WD)', color='red')
+axes[1,1].set_ylabel('Deg (^o)')
+axes[1,1].legend(loc='upper right')
+# axes[1,1].set_ylim(0, 40)
+axes[1,1].grid(alpha=0.1)
+# Adjust layout for better spacing
+plt.tight_layout()
+axes[1,1].set_xticklabels(range(len(df['Zelengrad_wind direction'][17186:17353][17186:5:90])))
+axes[1,1].set_xlabel('timestamps')
+plt.show()
+####################### date and feature distances conversion #########################################
+def get_ordinal_date(x):return {'ordinal_date': x['time stamp'].toordinal()}
+print(X)
+print(get_ordinal_date(X))
+def get_timestamp_distances(x):
+    return {
+        minute: math.exp(-(x['time stamp'].minute - minute) ** 2)
+        for minute in range(0, 24)
+    }
+print(get_timestamp_distances(X))
+####################### Online Prediction Interval #########################################
+from mpl_toolkits.axes_grid1.inset_locator import inset_axes, mark_inset
+plt.rcParams['savefig.dpi'] = 600
+plt.rcParams["font.size"] = 16
+# Main Figure
+fig, ax = plt.subplots(figsize=(15,6))
+
+ax.grid(alpha=0.25)
+
+# Main curves
+ax.plot(dates[17354:17521],
+        y_trues[17354:17521],
+        color='cyan',
+        linewidth=1.5,
+        marker='o',
+        markerfacecolor='white',
+        markersize=5,
+        label='Actual')
+
+ax.plot(dates[17354:17521],
+        y_preds['center'][17354:17521],
+        color='red',
+        linewidth=1.5,
+        marker='>',
+        markerfacecolor='white',
+        markersize=5,
+        label='Prediction')
+
+# Prediction intervals
+ax.fill_between(dates[17354:17521],
+                y_preds['lower1'][17354:17521],
+                y_preds['upper1'][17354:17521],
+                color='blue', alpha=0.20, label='90% PI')
+
+ax.fill_between(dates[17354:17521],
+                y_preds['lower2'][17354:17521],
+                y_preds['upper2'][17354:17521],
+                color='blue', alpha=0.40, label='80% PI')
+
+ax.fill_between(dates[17354:17521],
+                y_preds['lower3'][17354:17521],
+                y_preds['upper3'][17354:17521],
+                color='blue', alpha=0.60, label='70% PI')
+
+ax.fill_between(dates[17354:17521],
+                y_preds['lower4'][17354:17521],
+                y_preds['upper4'][17354:17521],
+                color='blue', alpha=0.80, label='60% PI')
+
+ax.fill_between(dates[17354:17521],
+                y_preds['lower5'][17354:17521],
+                y_preds['upper5'][17354:17521],
+                color='blue', alpha=1.00, label='50% PI')
+
+ax.fill_between(dates[17354:17521],
+                y_preds['lower6'][17354:17521],
+                y_preds['upper6'][17354:17521],
+                color='darkblue', alpha=1.00, label='40% PI')
+
+ax.set_xlabel("Observation (Hourly)", fontsize=16)
+ax.set_ylabel("Wind Power (p.u.)", fontsize=16)
+
+ax.set_ylim(0,3.0)
+
+ax.legend(loc="upper left", fontsize=16)
+
+# ==========================================================
+# Magnifying window (Inset)
+axins = inset_axes(
+    ax,
+    width="40%",
+    height="80%",
+    loc='upper right'
+)
+
+# Plot same curves inside inset
+axins.plot(dates[17354:17521],
+           y_trues[17354:17521],
+           color='cyan',
+           linewidth=1.2)
+
+axins.plot(dates[17354:17521],
+           y_preds['center'][17354:17521],
+           color='red',
+           linewidth=1.2)
+
+axins.fill_between(dates[17354:17521],
+                   y_preds['lower1'][17354:17521],
+                   y_preds['upper1'][17354:17521],
+                   color='blue', alpha=0.20)
+
+axins.fill_between(dates[17354:17521],
+                   y_preds['lower2'][17354:17521],
+                   y_preds['upper2'][17354:17521],
+                   color='blue', alpha=0.40)
+
+axins.fill_between(dates[17354:17521],
+                   y_preds['lower3'][17354:17521],
+                   y_preds['upper3'][17354:17521],
+                   color='blue', alpha=0.60)
+
+axins.fill_between(dates[17354:17521],
+                   y_preds['lower4'][17354:17521],
+                   y_preds['upper4'][17354:17521],
+                   color='blue', alpha=0.80)
+
+axins.fill_between(dates[17354:17521],
+                   y_preds['lower5'][17354:17521],
+                   y_preds['upper5'][17354:17521],
+                   color='blue', alpha=1.00)
+
+axins.fill_between(dates[17354:17521],
+                   y_preds['lower6'][17354:17521],
+                   y_preds['upper6'][17354:17521],
+                   color='darkblue', alpha=1.00)
+
+# ==========================================================
+# Zoom Region (modify as desired)
+# ==========================================================
+zoom_start = 17375
+zoom_end   = 17410
+
+axins.set_xlim(dates[zoom_start], dates[zoom_end])
+
+ymin = min(
+    min(y_trues[zoom_start:zoom_end]),
+    min(y_preds['lower1'][zoom_start:zoom_end])
+)
+
+ymax = max(
+    max(y_trues[zoom_start:zoom_end]),
+    max(y_preds['upper1'][zoom_start:zoom_end])
+)
+
+axins.set_ylim(ymin-0.05, ymax+0.05)
+
+axins.grid(alpha=0.25)
+
+axins.tick_params(labelsize=9)
+
+# ==========================================================
+# Draw connectors
+# ==========================================================
+mark_inset(ax,
+           axins,
+           loc1=2,
+           loc2=1,
+           fc="none",
+           ec="black",
+           lw=0.5,linestyle="-.")
+
+plt.tight_layout()
+
+plt.savefig(
+    "PredictionIntervals_ZoomInset.png",
+    dpi=600,
+    bbox_inches="tight"
+)
+
+plt.show()
+####################### Pinball Loss Calculation #########################################
+from sklearn.metrics import mean_pinball_loss
+pbl_alpha_025 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.025)
+pbl_alpha_05 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.05)
+pbl_alpha_1 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.1)
+pbl_alpha_15 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.15)
+pbl_alpha_2 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.2)
+pbl_alpha_25 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.25)
+pbl_alpha_3 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.3)
+pbl_alpha_35 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.35)
+pbl_alpha_4 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.4)
+pbl_alpha_45 =mean_pinball_loss(y_trues[17354:17521], y_preds['center'][17354:17521], alpha=0.45)
+mean_pbl_alpha=[pbl_alpha_025, pbl_alpha_05, pbl_alpha_1,pbl_alpha_15, pbl_alpha_2,pbl_alpha_25, pbl_alpha_3,pbl_alpha_35, pbl_alpha_4,pbl_alpha_45]
+np.mean(mean_pbl_alpha)
+####################### Reliability Analysis #########################################
+def picp(y_pred, y_true, pi):
+    # Lower and upper bounds corresponding to the desired PINC
+    lb = np.percentile(y_pred, (1 - pi) / 2 * 100)
+    ub = np.percentile(y_pred, (1 + pi) / 2 * 100)
+
+    # PICP calculation
+    picp_value = np.mean((y_true >= lb) & (y_true <= ub))
+
+    return picp_value
+
+# Data
+y_pred = y_preds['center'][17354:17521]
+y_true = y_trues[17354:17521]
+
+# List of PINC values
+PINCs = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]
+
+# Store results
+results = []
+
+for pinc in PINCs:
+    picp_val = picp(y_pred, y_true, pinc)
+    ace_val = (picp_val - pinc) * 100
+
+    results.append({
+        'PINC': pinc,
+        'PICP': picp_val,
+        'ACE (%)': ace_val
+    })
+
+# Convert to DataFrame
+results_df = pd.DataFrame(results)
+
+# Display results
+print(results_df.round(4))
+####################### Energy Estimation #########################################
+y_tr = y_trues[17354:17521]
+y_pr = y_preds['center'][17354:17521]
+eu = 0
+eo = 0
+tu = 0
+to = 0
+for i in range(len(y_tr)):
+  if(y_pr[i] > y_tr[i]):
+    eo += 36.8*(y_pr[i]-y_tr[i])
+    to += 36.8*(y_tr[i])
+  elif(y_pr[i] < y_tr[i]):
+    eu += 36.8*(y_tr[i] - y_pr[i])
+    tu += 36.8*(y_tr[i])
+eo, eu, eo-eu, eo+eu
+####################### Reliability diagram #########################################
+# PICP values
+picp = [0.794, 0.752, 0.697, 0.582, 0.467, 0.346, 0.285, 0.188, 0.127]
+picp_w016 = [0.85, 0.72, 0.58, 0.51, 0.38, 0.36, 0.27, 0.21, 0.15]
+picp_w020 = [0.83, 0.76, 0.62, 0.55, 0.45, 0.34, 0.24, 0.18, 0.11]
+
+# ACE values
+ace = [-10.61, -4.85, -0.303, -1.818, -3.333, -5.455, -1.515, -1.212, 2.73]
+ace_w016 = [3.33, -8.48, -7.58, -9.09, -12.42, -4.24, -3.33, 1.21, 5.15]
+ace_w020 = [-6.97, -4.24, -7.58, -4.85, -5.15, -6.06, -5.76, -2.42, 0.91]
+
+# Create figure
+plt.figure(figsize=(10, 6))
+# Reference line
+plt.axhline(y=0, linestyle='--', linewidth=2)
+
+# Plot lines
+plt.plot(picp, ace, marker='*', markersize=10, linewidth=3, label='OPI-SGD(0.3) (w=0.0)')
+plt.plot(picp_w016, ace_w016, marker='o', markersize=10, linewidth=3, label='OPI-SGD(0.3) (w=0.16)')
+plt.plot(picp_w020, ace_w020, marker='s', markersize=10, linewidth=3, label='OPI-SGD(0.3) (w=0.20)')
+
+# Formatting
+plt.xlabel('PICP [%]', fontsize=20)
+plt.ylabel('ACE [%]', fontsize=20)
+
+plt.xticks(fontsize=16)
+plt.yticks(fontsize=16)
+plt.legend(fontsize=16)
+# Grid
+plt.grid(alpha=0.25)
+plt.xlim(0.1,0.9)
+# plt.ylim(-3.0,5.0)
+
+plt.tight_layout()
+# Save figure
+plt.savefig('WF_Bruska_PICP_vs_ACE.png', dpi=600, bbox_inches='tight')
+plt.show()
+####################### Sensitivity Analysis (w) #########################################
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.interpolate import griddata
+
+# ==========================================================
+# Data
+# ==========================================================
+
+w = np.array([0.15,0.16,0.17,0.18,0.19,
+              0.20,0.21,0.22,0.23,0.24,0.25])
+
+PINC = np.array([0.9,0.8,0.7,0.6,0.5,
+                 0.4,0.3,0.2,0.1])
+
+PICP = np.array([
+[0.963,0.781,0.732,0.598,0.531,0.402,0.293,0.195,0.104],
+[0.927,0.776,0.721,0.649,0.521,0.376,0.297,0.194,0.085],
+[0.933,0.873,0.630,0.539,0.430,0.352,0.249,0.188,0.115],
+[0.988,0.818,0.739,0.630,0.515,0.382,0.285,0.200,0.139],
+[0.964,0.776,0.673,0.606,0.485,0.388,0.303,0.224,0.103],
+[1.000,0.776,0.721,0.582,0.491,0.406,0.309,0.212,0.103],
+[1.000,0.776,0.715,0.564,0.479,0.388,0.285,0.224,0.091],
+[0.982,0.782,0.721,0.594,0.449,0.358,0.279,0.206,0.115],
+[0.982,0.788,0.721,0.576,0.491,0.388,0.315,0.206,0.097],
+[0.964,0.806,0.697,0.612,0.509,0.406,0.309,0.188,0.097],
+[0.988,0.782,0.733,0.624,0.479,0.370,0.285,0.182,0.103]
+])
+
+ACE = np.array([
+[6.342,-1.951,3.171,-0.244,3.049,0.244,-0.732,-0.488,0.366],
+[2.727,-2.424,2.121,4.849,2.121,-2.424,-0.303,-0.606,-1.515],
+[3.333,7.273,-6.970,-6.061,-6.970,-4.849,-5.152,-1.212,1.515],
+[8.788,1.818,3.939,3.030,1.515,-1.818,-1.515,0.000,3.939],
+[6.364,-2.424,-2.727,0.606,-1.515,-1.212,0.303,2.424,0.303],
+[10.000,-2.424,2.121,-1.818,-0.909,0.606,0.909,1.212,0.303],
+[10.000,-2.424,1.515,-3.636,-2.121,-1.212,-1.515,2.424,-0.909],
+[8.182,-1.818,2.121,-0.606,-5.152,-4.242,-2.121,0.606,1.515],
+[8.182,-1.212,2.121,-2.424,-0.909,-1.212,1.515,0.606,-0.303],
+[6.364,0.606,-0.303,1.212,0.909,0.606,0.909,-1.212,-0.303],
+[8.788,-1.818,3.333,2.424,-2.121,-3.030,-1.515,-1.818,0.303]
+])
+
+# ==========================================================
+# Interpolation
+# ==========================================================
+
+X, Y = np.meshgrid(PINC, w)
+
+points = np.column_stack((X.ravel(), Y.ravel()))
+
+# Fine mesh
+xfine = np.linspace(0.1, 0.9, 250)
+yfine = np.linspace(0.15, 0.25, 250)
+
+XI, YI = np.meshgrid(xfine, yfine)
+
+PICP_interp = griddata(
+    points,
+    PICP.ravel(),
+    (XI, YI),
+    method='cubic'
+)
+
+ACE_interp = griddata(
+    points,
+    ACE.ravel(),
+    (XI, YI),
+    method='cubic'
+)
+
+# ==========================================================
+# Plot settings
+# ==========================================================
+
+plt.rcParams.update({
+    "font.family":"Times New Roman",
+    "font.size":16,
+    "axes.linewidth":1.8,
+    "xtick.direction":"in",
+    "ytick.direction":"in",
+    "xtick.major.width":1.5,
+    "ytick.major.width":1.5
+})
+
+fig, ax = plt.subplots(1,2,figsize=(15,6))
+
+# ==========================================================
+# PICP
+# ==========================================================
+
+levels = np.linspace(np.nanmin(PICP_interp),
+                     np.nanmax(PICP_interp),25)
+
+cf = ax[0].contourf(
+    XI,
+    YI,
+    PICP_interp,
+    levels=levels,
+    cmap='viridis',
+    extend='both'
+)
+
+cs = ax[0].contour(
+    XI,
+    YI,
+    PICP_interp,
+    levels=levels,
+    colors='black',
+    linewidths=0.4
+)
+
+ax[0].clabel(cs,inline=True,fontsize=8)
+
+cbar = fig.colorbar(cf,ax=ax[0])
+cbar.set_label("PICP [%]",fontsize=15)
+
+ax[0].axhline(
+    0.16,
+    color='red',
+    linestyle='--',
+    linewidth=2,
+    label='Selected $w$'
+)
+
+ax[0].set_title("(a) PICP [%]",fontsize=18)
+
+ax[0].set_xlabel("PINC [%]",fontsize=16)
+
+ax[0].set_ylabel("Wind shear exponent ($w$)",fontsize=16)
+
+ax[0].invert_xaxis()
+
+ax[0].legend(loc='upper right')
+
+# ==========================================================
+# ACE
+# ==========================================================
+
+levels = np.linspace(np.nanmin(ACE_interp),
+                     np.nanmax(ACE_interp),25)
+
+cf = ax[1].contourf(
+    XI,
+    YI,
+    ACE_interp,
+    levels=levels,
+    cmap='coolwarm',
+    extend='both'
+)
+
+cs = ax[1].contour(
+    XI,
+    YI,
+    ACE_interp,
+    levels=levels,
+    colors='black',
+    linewidths=0.4
+)
+
+ax[1].clabel(cs,inline=True,fontsize=8)
+
+cbar = fig.colorbar(cf,ax=ax[1])
+cbar.set_label("ACE (%)",fontsize=15)
+
+ax[1].axhline(
+    0.16,
+    color='red',
+    linestyle='--',
+    linewidth=2,
+    label='Selected $w$'
+)
+
+ax[1].set_title("(b) ACE [%]",fontsize=18)
+
+ax[1].set_xlabel("PINC [%]",fontsize=16)
+
+ax[1].set_ylabel("")
+
+ax[1].invert_xaxis()
+
+ax[1].legend(loc='upper right')
+
+plt.tight_layout()
+
+plt.savefig(
+    "Sensitivity_Contour.png",
+    dpi=1000,
+    bbox_inches='tight'
+)
+
+plt.show()
+####################### Sensitivity Analysis (w) #########################################
